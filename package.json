@@ -1,0 +1,12 @@
+{
+  "name": "free-fire-stats",
+  "version": "1.0.0",
+  "private": true,
+  "description": "P\u00e1gina comunitaria para consultar perfiles y estad\u00edsticas p\u00fablicas de Free Fire",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

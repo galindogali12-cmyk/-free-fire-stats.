@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101014"><title>Free Fire Stats</title>
+<style>
+:root{color-scheme:dark;--orange:#ff7200;--red:#f33;--muted:#aaaaba}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#59200d 0,transparent 48%),#0b0b10;color:#fff;font-family:Arial,Helvetica,sans-serif}
+header{text-align:center;padding:24px 14px;border-bottom:1px solid #ffffff20}.logo{font-size:clamp(27px,7vw,40px);font-weight:900;letter-spacing:2px}.logo span{color:var(--orange)}
+header p,.muted{color:var(--muted)}main{width:min(700px,92%);margin:30px auto}.hero{text-align:center;margin-bottom:22px}.hero h1{font-size:clamp(28px,7vw,42px);margin:0 0 8px}.hero h1 span{color:var(--orange)}
+.card{background:linear-gradient(145deg,#20202a,#14141b);border:1px solid #ffffff20;border-radius:18px;padding:20px;box-shadow:0 14px 35px #0008}
+label{display:block;font-weight:700;margin-bottom:10px}.search{display:flex;gap:9px}input{min-width:0;flex:1;background:#09090e;border:1px solid #484854;border-radius:11px;padding:15px;color:#fff;font-size:16px}
+button{border:0;border-radius:11px;padding:0 20px;background:linear-gradient(130deg,var(--orange),var(--red));color:#fff;font-weight:900;cursor:pointer}button:disabled{opacity:.6}
+.note{font-size:12px;line-height:1.5;color:var(--muted)}#message{display:none;margin-top:14px;padding:13px;border-radius:10px;background:#35200e;font-size:13px;line-height:1.5}
+#profile{display:none;margin-top:18px}.player{display:flex;align-items:center;gap:14px}.avatar{width:58px;height:58px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(135deg,#ff9a00,#e52b2b);font-size:27px}
+.player h2{margin:0 0 5px;font-size:20px;overflow-wrap:anywhere}.player p{margin:0;color:var(--muted);font-size:12px}h3{font-size:13px;letter-spacing:1px;color:#ffad63;margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat{background:#0d0d14;border:1px solid #ffffff15;border-radius:11px;padding:13px;min-width:0}.stat small{display:block;color:var(--muted);font-size:11px;margin-bottom:7px}.stat strong{font-size:19px;overflow-wrap:anywhere}
+footer{text-align:center;color:#777785;font-size:11px;padding:24px 14px 35px}@media(max-width:440px){.search{flex-direction:column}.search button{padding:15px}.grid{gap:7px}.stat{padding:11px}}
+</style>
+</head>
+<body>
+<header><div class="logo">FREE FIRE <span>STATS</span></div><p>Consulta de jugadores · Norteamérica</p></header>
+<main>
+<section class="hero"><h1>BUSCA TU <span>JUGADOR</span></h1><p class="muted">Introduce el ID de Free Fire para consultar los datos disponibles.</p></section>
+<section class="card">
+<label for="uid">ID de jugador</label><div class="search"><input id="uid" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="Ej. 15309792392" value="15309792392"><button id="searchButton">BUSCAR</button></div>
+<p class="note">Región configurada: <b>US · Norteamérica</b>. Nunca introduzcas tu contraseña ni códigos de acceso.</p>
+<div id="message" role="status" aria-live="polite"></div>
+</section>
+<section id="profile" class="card" aria-live="polite">
+<div class="player"><div class="avatar">🔥</div><div><h2 id="nickname">Jugador</h2><p id="playerId"></p></div></div>
+<h3>PERFIL</h3><div class="grid" id="basicStats"></div><h3>BATTLE ROYALE · CARRERA</h3><div class="grid" id="brStats"></div>
+<p class="note">La información depende de la disponibilidad y exactitud del proveedor comunitario.</p>
+</section>
+</main>
+<footer>Proyecto independiente. No afiliado ni respaldado por Garena.</footer>
+<script>
+const $=id=>document.getElementById(id);
+function message(text,error=false){const el=$('message');el.textContent=text;el.style.display='block';el.style.background=error?'#401919':'#35200e'}
+function value(v){if(v===undefined||v===null||v==='')return '—';const n=Number(v);return Number.isFinite(n)?n.toLocaleString('es-ES'):String(v)}
+function stat(label,v){const d=document.createElement('div');d.className='stat';const s=document.createElement('small');s.textContent=label;const b=document.createElement('strong');b.textContent=value(v);d.append(s,b);return d}
+function render(id,items){$(id).replaceChildren(...items.map(x=>stat(x[0],x[1])))}
+function first(...values){return values.find(v=>v!==undefined&&v!==null&&v!=='')}
+async function search(){
+ const uid=$('uid').value.trim();if(!/^[0-9]{5,15}$/.test(uid)){message('Escribe un ID numérico válido de 5 a 15 cifras.',true);return}
+ const btn=$('searchButton');btn.disabled=true;btn.textContent='BUSCANDO…';$('profile').style.display='none';message('Consultando el servidor…');
+ try{
+  const response=await fetch('/api/player?uid='+encodeURIComponent(uid),{headers:{Accept:'application/json'}});
+  const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||'No se pudo consultar el jugador.');
+  const p=result.profile||{},b=p.basicinfo||p.basicInfo||p.data?.basicinfo||p.data?.basicInfo||p.playerInfo||{};
+  const st=result.stats||{},d=st.data||st;
+  const nickname=first(b.nickname,b.nickName,b.name,p.nickname,p.name);
+  if(!nickname&&!b.level&&!b.accountid)throw new Error('El proveedor no devolvió un perfil reconocible para ese ID.');
+  $('nickname').textContent=nickname||'Jugador de Free Fire';$('playerId').textContent='ID: '+first(b.accountid,b.accountId,uid)+' · Región: US';
+  render('basicStats',[['Nivel',first(b.level,b.accountlevel)],['Likes',first(b.liked,b.likes)],['Rango BR',first(b.rank,b.rankname)],['Puntos BR',first(b.rankingpoints,b.rankingPoints)],['Rango CS',first(b.csrank,b.csRank)],['Puntos CS',first(b.csrankingpoints,b.csRankingPoints)]]);
+  const modes=[d.solostats,d.duostats,d.quadstats,d.brCareer_solo,d.brCareer_duo,d.brCareer_squad].filter(Boolean);
+  const sum=keys=>modes.reduce((a,m)=>a+keys.reduce((n,k)=>n+(Number(m[k])||0),0),0);
+  render('brStats',[['Partidas',sum(['gamesplayed','gamesPlayed'])],['Victorias',sum(['wins','winMatches'])],['Eliminaciones',sum(['kills','eliminations'])],['Headshots',sum(['headshots'])]]);
+  $('profile').style.display='block';$('message').style.display='none';
+ }catch(e){message(e.message==='Failed to fetch'?'No se pudo contactar con el servidor de esta página. Comprueba que esté publicado y vuelve a intentarlo.':e.message,true)}
+ finally{btn.disabled=false;btn.textContent='BUSCAR'}
+}
+$('searchButton').addEventListener('click',search);$('uid').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+</script>
+</body></html>
